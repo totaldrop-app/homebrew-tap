@@ -58,14 +58,21 @@ jobs:
           ), "CODEOWNERS must define '* @sadikkuzu @ozdil'"
 
           workflows = sorted(Path(".github/workflows").glob("*.yml"))
+          checked = list(workflows)
+          for pattern in ("Formula/*.rb", "*.sh", "*.py", "scripts/*.sh", "scripts/*.py"):
+              checked.extend(sorted(Path(".").glob(pattern)))
+          for target in checked:
+              top_lines = target.read_text(encoding="utf-8").splitlines()[:6]
+              assert any("SPDX-FileCopyrightText:" in line for line in top_lines), (
+                  f"Missing SPDX-FileCopyrightText in top 6 lines of {target}"
+              )
+              assert any("SPDX-License-Identifier: GPL-3.0-or-later" in line for line in top_lines), (
+                  f"Missing SPDX-License-Identifier: GPL-3.0-or-later in top 6 lines of {target}"
+              )
           assert workflows, "Expected at least one workflow file"
           for wf in workflows:
               data = yaml.safe_load(wf.read_text(encoding="utf-8"))
               assert isinstance(data, dict) and data, f"Invalid YAML in {wf}"
-              top = "\n".join(wf.read_text(encoding="utf-8").splitlines()[:6])
-              assert "SPDX-FileCopyrightText:" in top and "SPDX-License-Identifier:" in top, (
-                  f"Missing SPDX header in top 6 lines of {wf}"
-              )
 
           dep = yaml.safe_load(Path(".github/dependabot.yml").read_text(encoding="utf-8"))
           assert dep.get("version") == 2 and dep.get("updates"), "Invalid dependabot.yml"
@@ -83,11 +90,32 @@ jobs:
           command -v ruby >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ruby-base)
           for f in "${formulas[@]}"; do
             ruby -c "$f"
-            grep -qE 'sha256 "[0-9a-f]{64}"' "$f" || {
-              echo "::error::$f must pin a 64-hex sha256 digest"
-              exit 1
-            }
           done
+          python3 - "${formulas[@]}" <<'PY'
+          from pathlib import Path
+          import re, sys
+
+          ALLOWED_PREFIX = "https://github.com/totaldrop-app/totaldrop/releases/download/"
+          url_any_re = re.compile(r'^\s*url\b')
+          url_val_re = re.compile(r'^\s*url\s+"([^"]+)"\s*(?:#.*)?$')
+          sha_re = re.compile(r'^\s*sha256\s+"([0-9a-f]{64})"\s*(?:#.*)?$')
+
+          for raw in sys.argv[1:]:
+              lines = Path(raw).read_text(encoding="utf-8").splitlines()
+              url_lines = [ln for ln in lines if url_any_re.match(ln)]
+              assert url_lines, f"{raw}: must define at least one active url"
+              for ln in url_lines:
+                  m = url_val_re.match(ln)
+                  assert m, f"{raw}: malformed url line: {ln.strip()}"
+                  assert m.group(1).startswith(ALLOWED_PREFIX), (
+                      f"{raw}: url must start with {ALLOWED_PREFIX}, got {m.group(1)}"
+                  )
+              shas = [m.group(1) for ln in lines if (m := sha_re.match(ln))]
+              assert len(url_lines) == len(shas), (
+                  f"{raw}: active url count ({len(url_lines)}) must equal active 64-hex sha256 count ({len(shas)})"
+              )
+          print(f"Verified {len(sys.argv) - 1} formula(s): release origin and sha256 counts ok.")
+          PY
 
   secrets:
     name: Secrets
@@ -135,7 +163,7 @@ jobs:
         run: |
           cfg=$RUNNER_TEMP/gitleaks
           mkdir -p "$cfg"
-          if ! git show "$BASE:.gitleaks.toml" >"$cfg/gitleaks.toml" 2>/dev/null; then
+          if [ "$BASE" = HEAD ] || ! git show "$BASE:.gitleaks.toml" >"$cfg/gitleaks.toml" 2>/dev/null; then
             printf '[extend]\nuseDefault = true\n' >"$cfg/gitleaks.toml"
           fi
           docker run --rm --volume "$PWD/.git:/repo/.git:ro" --volume "$cfg:/cfg:ro" \

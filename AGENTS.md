@@ -4,7 +4,7 @@ Welcome to the **TotalDrop Homebrew / Linuxbrew Tap** (`https://github.com/total
 Every human engineer and AI coding agent working in this repository MUST follow
 these rules without exception:
 
-1. **Co-Maintainers & Mandatory Mutual Review (`GOVERNANCE.md`):**
+1. **Co-Maintainers & Mandatory Mutual Review ([`GOVERNANCE.md`](https://github.com/totaldrop-app/.github/blob/main/GOVERNANCE.md)):**
    - The two Core Maintainers of TotalDrop are **Ozan (`@ozdil`)** and **Sadık (`@sadikkuzu`)**.
    - **NEVER push directly to `main`.** Direct pushes, force-pushes, and self-merges
      are forbidden (`main`, `main review`, and `release tags` rulesets enforce linear
@@ -14,7 +14,7 @@ these rules without exception:
      pass the `CI` status check, and obtain explicit `APPROVED` review before
      rebase-merging.
 
-2. **100% English on GitHub (`ADR 0019`):**
+2. **100% English on GitHub ([`ADR 0019`](https://github.com/totaldrop-app/totaldrop/blob/main/docs/kararlar/0019-english-by-default.md)):**
    - Write all formulas, comments, commits, branch names, issues, PRs, workflows,
      and documentation in **English**.
 
